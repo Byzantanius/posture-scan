@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posture scan</title>
+<style>
+  :root{
+    --bg:#0e1014; --panel:#161922; --ink:#e7e9ee; --muted:#8b909e;
+    --accent:#7ea2ff; --good:#5fd0a0; --line:#272b39;
+    --lt:#f0d9b5; --dk:#b58863;            /* lichess board */
+    --sel:rgba(20,85,30,.5); --last:rgba(155,199,0,.41);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{background:radial-gradient(1200px 700px at 50% -10%,#181c27 0%,var(--bg) 60%);
+    color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Segoe UI,Roboto,sans-serif;
+    display:grid;place-items:center;min-height:100%;-webkit-font-smoothing:antialiased;}
+  .card{width:min(440px,94vw);background:linear-gradient(180deg,var(--panel),#13161e);
+    border:1px solid var(--line);border-radius:16px;padding:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.55);animation:rise .45s cubic-bezier(.2,.8,.2,1) both;}
+  @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.985);}}
+  @keyframes fade{from{opacity:0;}}
+  .top{display:flex;align-items:center;gap:10px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 4px rgba(126,162,255,.15);animation:pulse 2.4s ease-in-out infinite;}
+  @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(126,162,255,.05);}}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);}
+  h1{font-size:19px;margin:8px 0 2px;font-weight:600;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 14px;}
+  .meta{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px;}
+  .goal{font-size:14px;font-weight:600;} .goal b{color:var(--accent);}
+  .turn{font-size:12px;color:var(--muted);}
+  .rating{font-size:11px;color:#565b6b;}
+
+  /* board */
+  .board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);
+    width:100%;aspect-ratio:1;border-radius:4px;overflow:hidden;
+    box-shadow:0 2px 10px rgba(0,0,0,.4);}
+  .sq{position:relative;}
+  .sq.lt{background:var(--lt);} .sq.dk{background:var(--dk);}
+  .sq.sel{box-shadow:inset 0 0 0 100px var(--sel);}
+  .sq.last{background-image:linear-gradient(var(--last),var(--last));}
+  .sq .pc{position:absolute;inset:0;width:100%;height:100%;cursor:grab;
+    transition:transform .12s;z-index:2;}
+  .sq .pc:active{cursor:grabbing;}
+  .sq.hop .pc{animation:hop .18s;}
+  @keyframes hop{50%{transform:scale(1.08);}}
+  .sq .co{position:absolute;font-size:10px;font-weight:700;line-height:1;
+    pointer-events:none;z-index:1;opacity:.9;}
+  .co.f{right:3px;bottom:2px;} .co.r{left:3px;top:2px;}
+  .lt .co{color:var(--dk);} .dk .co{color:var(--lt);}
+  .board.bad{animation:shake .32s;}
+  @keyframes shake{25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+
+  .footer{margin-top:14px;display:flex;justify-content:space-between;align-items:center;}
+  .hintbtn,.skip{background:none;border:none;font-size:12.5px;cursor:pointer;padding:6px 0;}
+  .hintbtn{color:var(--muted);} .hintbtn:hover{color:var(--ink);}
+  .skip{color:#565b6b;} .skip:hover{color:var(--muted);}
+
+  .done{text-align:center;padding:24px 0 8px;animation:fade .5s both;}
+  .check{font-size:42px;color:var(--good);} .done h2{margin:6px 0 2px;font-size:20px;}
+  .done p{color:var(--muted);font-size:13px;margin:0 0 18px;}
+  .row{display:flex;gap:10px;justify-content:center;}
+  .btn{border:1px solid var(--line);background:#1c2030;color:var(--ink);border-radius:11px;
+    padding:11px 18px;font-size:14px;font-weight:600;cursor:pointer;}
+  .btn:hover{border-color:#39405a;} .btn.primary{background:var(--accent);color:#0e1014;border-color:transparent;}
+  .streak{color:var(--muted);font-size:12px;margin-top:14px;}
+</style>
+</head>
+<body>
+  <!-- Cburnett piece set (CC BY-SA 3.0), inlined so file:// works offline -->
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><title>cm-chessboard pieces and markers sprite</title>
+    <desc>Chess pieces and markers for the cm-chessboard (https://shaack.com/projekte/cm-chessboard/).</desc>
+
+    <g id="wk" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)" stroke="#000000"
+       stroke-width="1.5">
+        <line x1="15" y1="4.96764706" x2="15" y2="0" id="Shape"/>
+        <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" id="Shape"/>
+        <path d="M17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706" id="Shape"
+              fill-opacity="0" fill="#000000"/>
+        <path d="M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059" id="Shape"
+              fill-opacity="0" fill="#000000" stroke-linecap="square"/>
+        <path d="M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412" id="Shape"
+              fill-opacity="0" fill="#000000"/>
+    </g>
+    <g id="wq" stroke-linecap="round" stroke-linejoin="round" transform="translate(4.000000, 5.000000)" stroke="#000000"
+       stroke-width="1.5">
+        <path d="M3.45945946,6.2 C3.45945946,7.17833299 2.68503308,7.97142857 1.72972973,7.97142857 C0.774426379,7.97142857 0,7.17833299 0,6.2 C0,5.22166701 0.774426379,4.42857143 1.72972973,4.42857143 C2.68503308,4.42857143 3.45945946,5.22166701 3.45945946,6.2 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M17.7297297,2.21428571 C17.7297297,3.1926187 16.9553034,3.98571429 16,3.98571429 C15.0446966,3.98571429 14.2702703,3.1926187 14.2702703,2.21428571 C14.2702703,1.23595273 15.0446966,0.442857143 16,0.442857143 C16.9553034,0.442857143 17.7297297,1.23595273 17.7297297,2.21428571 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M32,6.2 C32,7.17833299 31.2255736,7.97142857 30.2702703,7.97142857 C29.3149669,7.97142857 28.5405405,7.17833299 28.5405405,6.2 C28.5405405,5.22166701 29.3149669,4.42857143 30.2702703,4.42857143 C31.2255736,4.42857143 32,5.22166701 32,6.2 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M10.3783784,3.1 C10.3783784,4.07833299 9.603952,4.87142857 8.64864865,4.87142857 C7.6933453,4.87142857 6.91891892,4.07833299 6.91891892,3.1 C6.91891892,2.12166701 7.6933453,1.32857143 8.64864865,1.32857143 C9.603952,1.32857143 10.3783784,2.12166701 10.3783784,3.1 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M25.0810811,3.54285714 C25.0810811,4.52119013 24.3066547,5.31428571 23.3513514,5.31428571 C22.396048,5.31428571 21.6216216,4.52119013 21.6216216,3.54285714 C21.6216216,2.56452416 22.396048,1.77142857 23.3513514,1.77142857 C24.3066547,1.77142857 25.0810811,2.56452416 25.0810811,3.54285714 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M4.32432432,18.6 C11.6756757,17.2714286 22.4864865,17.2714286 27.6756757,18.6 L29.4054054,7.97142857 L23.3513514,17.7142857 L23.3513514,5.31428571 L18.5945946,17.2714286 L16,3.98571429 L13.4054054,17.2714286 L8.64864865,4.87142857 L8.64864865,17.7142857 L2.59459459,7.97142857 L4.32432432,18.6 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M4.32432432,18.6 C4.32432432,20.3714286 5.62162162,20.3714286 6.48648649,22.1428571 C7.35135135,23.4714286 7.35135135,23.0285714 6.91891892,25.2428571 C5.62162162,26.1285714 5.62162162,27.4571429 5.62162162,27.4571429 C4.32432432,28.7857143 6.05405405,29.6714286 6.05405405,29.6714286 C11.6756757,30.5571429 20.3243243,30.5571429 25.9459459,29.6714286 C25.9459459,29.6714286 27.2432432,28.7857143 25.9459459,27.4571429 C25.9459459,27.4571429 26.3783784,26.1285714 25.0810811,25.2428571 C24.6486486,23.0285714 24.6486486,23.4714286 25.5135135,22.1428571 C26.3783784,20.3714286 27.6756757,20.3714286 27.6756757,18.6 C20.3243243,17.2714286 11.6756757,17.2714286 4.32432432,18.6 Z"
+              id="Shape" fill="#FFFFFF"/>
+        <path d="M6.48648649,22.1428571 C9.51351351,21.2571429 22.4864865,21.2571429 25.5135135,22.1428571" id="Shape"/>
+        <path d="M6.91891892,25.2428571 C12.1081081,24.3571429 19.8918919,24.3571429 25.0810811,25.2428571" id="Shape"/>
+    </g>
+    <g id="wb" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)" stroke="#000000"
+       stroke-width="1.5">
+        <g id="Group" fill="#FFFFFF">
+            <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z"
+                  id="Shape"/>
+            <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z"
+                  id="Shape"/>
+            <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z"
+                  id="Shape"/>
+        </g>
+        <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882"
+              id="Shape"/>
+    </g>
+    <g id="wn" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)"
+       stroke="#000000">
+        <path d="M13.5757576,2.625 C22.4848485,3.5 27.5757576,9.625 27.1515152,28 L7.63636364,28 C7.63636364,20.125 16.1212121,22.3125 14.4242424,9.625"
+              id="Shape" stroke-width="1.5" fill="#FFFFFF"/>
+        <path d="M15.2727273,9.625 C15.5951515,12.17125 10.5636364,16.07375 8.48484848,17.5 C5.93939394,19.25 6.09212121,21.2975 4.24242424,21 C3.35830303,20.1775 5.43878788,18.34 4.24242424,18.375 C3.39393939,18.375 4.40363636,19.45125 3.39393939,20.125 C2.54545455,20.125 -0.00254545455,21 -1.90580876e-06,16.625 C-1.90580876e-06,14.875 5.09090909,6.125 5.09090909,6.125 C5.09090909,6.125 6.69454545,4.4625 6.78787879,3.0625 C6.16848485,2.19275 6.36363636,1.3125 6.36363636,0.4375 C7.21212121,-0.4375 8.90909091,2.625 8.90909091,2.625 L10.6060606,2.625 C10.6060606,2.625 11.2678788,0.882 12.7272727,0 C13.5757576,0 13.5757576,2.625 13.5757576,2.625"
+              id="Shape" stroke-width="1.5" fill="#FFFFFF"/>
+        <path d="M2.96969697,16.1875 C2.96969697,16.4291246 2.77975717,16.625 2.54545455,16.625 C2.31115192,16.625 2.12121212,16.4291246 2.12121212,16.1875 C2.12121212,15.9458754 2.31115192,15.75 2.54545455,15.75 C2.77975717,15.75 2.96969697,15.9458754 2.96969697,16.1875 Z"
+              id="Shape" stroke-width="1.5" fill="#000000"/>
+        <path d="M7.6363543,7.4375 C7.6363543,8.16235779 7.44641868,8.74997112 7.21212121,8.74997112 C6.97782375,8.74997112 6.78788812,8.16235779 6.78788812,7.4375 C6.78788812,6.71264221 6.97782375,6.12502888 7.21212121,6.12502888 C7.44641868,6.12502888 7.6363543,6.71264221 7.6363543,7.4375 L7.6363543,7.4375 Z"
+              id="Shape" stroke-width="1.499967" fill="#000000"
+              transform="translate(7.212121, 7.437500) rotate(30.000728) translate(-7.212121, -7.437500) "/>
+    </g>
+    <g id="wr" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)" stroke="#000000"
+       stroke-width="1.5">
+        <polygon id="Shape" fill="#FFFFFF" points="0 26 22 26 22 23.4 0 23.4"/>
+        <polygon id="Shape" fill="#FFFFFF"
+                 points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4"/>
+        <polyline id="Shape" fill="#FFFFFF"
+                  points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333"/>
+        <polyline id="Shape" fill="#FFFFFF"
+                  points="20.3703704 4.33333333 17.9259259 6.93333333 4.07407407 6.93333333 1.62962963 4.33333333"/>
+        <polyline id="Shape" fill="#FFFFFF"
+                  points="17.9259259 6.93333333 17.9259259 17.7666667 4.07407407 17.7666667 4.07407407 6.93333333"/>
+        <polyline id="Shape" fill="#FFFFFF"
+                  points="17.9259259 17.7666667 19.1481481 19.9333333 2.85185185 19.9333333 4.07407407 17.7666667"/>
+        <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" id="Shape"/>
+    </g>
+    <g id="wp" transform="translate(10.000000, 9.000000)" fill="#FFFFFF" stroke="#000000" stroke-linecap="round"
+       stroke-width="1.5">
+        <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z"
+              id="Shape"/>
+    </g>
+    <g id="bk" stroke-linecap="round" stroke-linejoin="round" transform="translate(5.000000, 5.000000)"
+       stroke-width="1.5">
+        <line x1="15" y1="4.96764706" x2="15" y2="0" id="Shape" stroke="#000000"/>
+        <path d="M15,16.7647059 C15,16.7647059 18.8571429,10.1470588 17.5714286,7.5 C17.5714286,7.5 16.7142857,5.29411765 15,5.29411765 C13.2857143,5.29411765 12.4285714,7.5 12.4285714,7.5 C11.1428571,10.1470588 15,16.7647059 15,16.7647059"
+              id="Shape" stroke="#000000" fill="#000000"/>
+        <path d="M5.57142857,27.3529412 C10.2857143,30.4411765 18.8571429,30.4411765 23.5714286,27.3529412 L23.5714286,21.1764706 C23.5714286,21.1764706 31.2857143,17.2058824 28.7142857,11.9117647 C25.2857143,6.17647059 17.1428571,8.82352941 15,15.4411765 L15,18.5294118 L15,15.4411765 C12,8.82352941 3.85714286,6.17647059 1.28571429,11.9117647 C-1.28571429,17.2058824 5.57142857,20.7352941 5.57142857,20.7352941 L5.57142857,27.3529412 Z"
+              id="Shape" stroke="#000000" fill="#000000"/>
+        <line x1="12.8571429" y1="1.76470588" x2="17.1428571" y2="1.76470588" id="Shape" stroke="#000000"/>
+        <path d="M23.1428571,20.7352941 C23.1428571,20.7352941 30.4285714,17.2058824 28.3114286,12.2205882 C24.9857143,7.05882353 17.1428571,10.5882353 15,16.3235294 L15.0085714,18.1764706 L15,16.3235294 C12.8571429,10.5882353 4.20514286,7.05882353 1.71171429,12.2205882 C-0.428571429,17.2058824 5.87142857,20.1617647 5.87142857,20.1617647"
+              id="Shape" stroke="#FFFFFF"/>
+        <path d="M5.57142857,21.1764706 C10.2857143,18.5294118 18.8571429,18.5294118 23.5714286,21.1764706 M5.57142857,24.2647059 C10.2857143,21.6176471 18.8571429,21.6176471 23.5714286,24.2647059 M5.57142857,27.3529412 C10.2857143,24.7058824 18.8571429,24.7058824 23.5714286,27.3529412"
+              id="Shape" stroke="#FFFFFF"/>
+    </g>
+    <g id="bq" stroke-linecap="round" stroke-linejoin="round" transform="translate(3.000000, 4.000000)">
+        <g id="Group" fill="#000000">
+            <ellipse id="Oval" cx="2.61538462" cy="6.22222222" rx="2.3974359" ry="2.44444444"/>
+            <ellipse id="Oval" cx="9.58974359" cy="3.55555556" rx="2.3974359" ry="2.44444444"/>
+            <ellipse id="Oval" cx="17" cy="2.66666667" rx="2.3974359" ry="2.44444444"/>
+            <ellipse id="Oval" cx="24.4102564" cy="3.55555556" rx="2.3974359" ry="2.44444444"/>
+            <ellipse id="Oval" cx="31.3846154" cy="6.22222222" rx="2.3974359" ry="2.44444444"/>
+        </g>
+        <path d="M5.23076923,18.6666667 C12.6410256,17.3333333 23.5384615,17.3333333 28.7692308,18.6666667 L30.9487179,7.55555556 L24.4102564,17.7777778 L24.1487179,5.24444444 L19.6153846,17.3333333 L17,4.44444444 L14.3846154,17.3333333 L9.85128205,5.24444444 L9.58974359,17.7777778 L3.05128205,7.55555556 L5.23076923,18.6666667 Z"
+              id="crown" stroke="#000000" stroke-width="1.5" fill="#000000"/>
+        <path d="M5.23076923,18.6666667 C5.23076923,20.4444444 6.53846154,20.4444444 7.41025641,22.2222222 C8.28205128,23.5555556 8.28205128,23.1111111 7.84615385,25.3333333 C6.53846154,26.2222222 6.53846154,27.5555556 6.53846154,27.5555556 C5.23076923,28.8888889 6.97435897,29.7777778 6.97435897,29.7777778 C12.6410256,30.6666667 21.3589744,30.6666667 27.025641,29.7777778 C27.025641,29.7777778 28.3333333,28.8888889 27.025641,27.5555556 C27.025641,27.5555556 27.4615385,26.2222222 26.1538462,25.3333333 C25.7179487,23.1111111 25.7179487,23.5555556 26.5897436,22.2222222 C27.4615385,20.4444444 28.7692308,20.4444444 28.7692308,18.6666667 C21.3589744,17.3333333 12.6410256,17.3333333 5.23076923,18.6666667 Z"
+              id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"/>
+        <path d="M6.97435897,29.7777778 C13.4672777,32.080866 20.5327223,32.080866 27.025641,29.7777778" id="Shape"
+              stroke="#000000" stroke-width="1.5"/>
+        <path d="M6.97435897,21.3333333 C13.4672777,19.0302452 20.5327223,19.0302452 27.025641,21.3333333" id="Shape"
+              stroke="#FFFFFF" stroke-width="1.5"/>
+        <line x1="8.28205128" y1="23.5555556" x2="25.7179487" y2="23.5555556" id="Shape" stroke="#FFFFFF"
+              stroke-width="1.5"/>
+        <path d="M7.41025641,26.2222222 C13.6372326,28.3241535 20.3627674,28.3241535 26.5897436,26.2222222" id="Shape"
+              stroke="#FFFFFF" stroke-width="1.5"/>
+        <path d="M6.53846154,28.8888889 C13.2948481,31.4031829 20.7051519,31.4031829 27.4615385,28.8888889" id="Shape"
+              stroke="#FFFFFF" stroke-width="1.5"/>
+    </g>
+    <g id="bb" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 5.000000)"
+       stroke-width="1.5">
+        <g id="Group" fill="#000000" stroke="#000000">
+            <path d="M2.54545455,27.3529412 C5.42181818,26.4970588 11.1236364,27.7323529 14,25.5882353 C16.8763636,27.7323529 22.5781818,26.4970588 25.4545455,27.3529412 C25.4545455,27.3529412 26.8545455,27.8294118 28,29.1176471 C27.4230303,29.9735294 26.6,29.9911765 25.4545455,29.5588235 C22.5781818,28.7029412 16.8763636,29.9647059 14,28.6764706 C11.1236364,29.9647059 5.42181818,28.7029412 2.54545455,29.5588235 C1.39660606,29.9911765 0.574424242,29.9735294 0,29.1176471 C1.14884848,27.4058824 2.54545455,27.3529412 2.54545455,27.3529412 Z"
+                  id="Shape"/>
+            <path d="M7.63636364,23.8235294 C9.75757576,26.0294118 18.2424242,26.0294118 20.3636364,23.8235294 C20.7878788,22.5 20.3636364,22.0588235 20.3636364,22.0588235 C20.3636364,19.8529412 18.2424242,18.5294118 18.2424242,18.5294118 C22.9090909,17.2058824 23.3333333,8.38235294 14,4.85294118 C4.66666667,8.38235294 5.09090909,17.2058824 9.75757576,18.5294118 C9.75757576,18.5294118 7.63636364,19.8529412 7.63636364,22.0588235 C7.63636364,22.0588235 7.21212121,22.5 7.63636364,23.8235294 Z"
+                  id="Shape"/>
+            <path d="M16.1212121,2.64705882 C16.1212121,3.86533401 15.1715131,4.85294118 14,4.85294118 C12.8284869,4.85294118 11.8787879,3.86533401 11.8787879,2.64705882 C11.8787879,1.42878364 12.8284869,0.441176471 14,0.441176471 C15.1715131,0.441176471 16.1212121,1.42878364 16.1212121,2.64705882 Z"
+                  id="Shape"/>
+        </g>
+        <path d="M9.75757576,18.5294118 L18.2424242,18.5294118 M7.63636364,22.0588235 L20.3636364,22.0588235 M14,9.26470588 L14,13.6764706 M11.8787879,11.4705882 L16.1212121,11.4705882"
+              id="Shape" stroke="#FFFFFF"/>
+    </g>
+    <g id="bn" stroke-linecap="round" stroke-linejoin="round" transform="translate(6.000000, 6.000000)">
+        <path d="M13.5757576,2.63636364 C22.4848485,3.51515152 27.5757576,9.66666667 27.1515152,28.1212121 L7.63636364,28.1212121 C7.63636364,20.2121212 16.1212121,22.4090909 14.4242424,9.66666667"
+              id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"/>
+        <path d="M15.2727273,9.66666667 C15.5951515,12.2239394 10.5636364,16.1433333 8.48484848,17.5757576 C5.93939394,19.3333333 6.09212121,21.389697 4.24242424,21.0909091 C3.35830303,20.2648485 5.43878788,18.4193939 4.24242424,18.4545455 C3.39393939,18.4545455 4.40363636,19.5354545 3.39393939,20.2121212 C2.54545455,20.2121212 -0.00254545455,21.0909091 -1.90580876e-06,16.6969697 C-1.90580876e-06,14.9393939 5.09090909,6.15151515 5.09090909,6.15151515 C5.09090909,6.15151515 6.69454545,4.48181818 6.78787879,3.07575758 C6.16848485,2.20224242 6.36363636,1.31818182 6.36363636,0.439393939 C7.21212121,-0.439393939 8.90909091,2.63636364 8.90909091,2.63636364 L10.6060606,2.63636364 C10.6060606,2.63636364 11.2678788,0.885818182 12.7272727,0 C13.5757576,0 13.5757576,2.63636364 13.5757576,2.63636364"
+              id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"/>
+        <path d="M2.96969697,16.2575758 C2.96969697,16.5002463 2.77975717,16.6969697 2.54545455,16.6969697 C2.31115192,16.6969697 2.12121212,16.5002463 2.12121212,16.2575758 C2.12121212,16.0149052 2.31115192,15.8181818 2.54545455,15.8181818 C2.77975717,15.8181818 2.96969697,16.0149052 2.96969697,16.2575758 Z"
+              id="Shape" stroke="#FFFFFF" stroke-width="1.5" fill="#FFFFFF"/>
+        <path d="M7.6363543,7.46969697 C7.6363543,8.19769267 7.44641868,8.78784979 7.21212121,8.78784979 C6.97782375,8.78784979 6.78788812,8.19769267 6.78788812,7.46969697 C6.78788812,6.74170127 6.97782375,6.15154415 7.21212121,6.15154415 C7.44641868,6.15154415 7.6363543,6.74170127 7.6363543,7.46969697 L7.6363543,7.46969697 Z"
+              id="Shape" stroke="#FFFFFF" stroke-width="1.499967" fill="#FFFFFF"
+              transform="translate(7.212121, 7.469697) rotate(30.000728) translate(-7.212121, -7.469697) "/>
+        <path d="M15.7393939,2.98787879 L15.3575758,4.26212121 L15.7818182,4.39393939 C18.4545455,5.27272727 20.5757576,6.58212121 22.4848485,10.3257576 C24.3939394,14.0693939 25.2424242,19.3860606 24.8181818,28.1212121 L24.7757576,28.5606061 L26.6848485,28.5606061 L26.7272727,28.1212121 C27.1515152,19.2806061 25.9806061,13.3136364 23.969697,9.36787879 C21.9587879,5.42212121 19.0569697,3.53272727 16.1721212,3.07575758 L15.7393939,2.98787879 Z"
+              id="Shape" fill="#FFFFFF"/>
+    </g>
+    <g id="br" stroke-linecap="round" stroke-linejoin="round" transform="translate(9.000000, 8.000000)">
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000" points="0 26 22 26 22 23.4 0 23.4"/>
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"
+                 points="2.85185185 19.9333333 4.07407407 17.7666667 17.9259259 17.7666667 19.1481481 19.9333333"/>
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"
+                 points="2.44444444 23.4 2.44444444 19.9333333 19.5555556 19.9333333 19.5555556 23.4"/>
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"
+                 points="4.07407407 17.7666667 4.07407407 6.5 17.9259259 6.5 17.9259259 17.7666667"/>
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"
+                 points="4.07407407 6.5 1.62962963 4.33333333 20.3703704 4.33333333 17.9259259 6.5"/>
+        <polygon id="Shape" stroke="#000000" stroke-width="1.5" fill="#000000"
+                 points="1.62962963 4.33333333 1.62962963 0 4.88888889 0 4.88888889 1.73333333 8.96296296 1.73333333 8.96296296 0 13.037037 0 13.037037 1.73333333 17.1111111 1.73333333 17.1111111 0 20.3703704 0 20.3703704 4.33333333"/>
+        <polyline id="Shape" stroke="#FFFFFF"
+                  points="2.44444444 22.9666667 19.5555556 22.9666667 19.5555556 22.9666667"/>
+        <line x1="3.25925926" y1="19.5" x2="18.7407407" y2="19.5" id="Shape" stroke="#FFFFFF"/>
+        <line x1="4.07407407" y1="17.7666667" x2="17.9259259" y2="17.7666667" id="Shape" stroke="#FFFFFF"/>
+        <line x1="4.07407407" y1="6.5" x2="17.9259259" y2="6.5" id="Shape" stroke="#FFFFFF"/>
+        <line x1="1.62962963" y1="4.33333333" x2="20.3703704" y2="4.33333333" id="Shape" stroke="#FFFFFF"/>
+    </g>
+    <g id="bp" transform="translate(10.000000, 8.000000)" fill="#000000" stroke="#000000" stroke-linecap="round"
+       stroke-width="1.5">
+        <path d="M10,0 C8.15833333,0 6.66666667,1.50129032 6.66666667,3.35483871 C6.66666667,4.10129032 6.90833333,4.78903226 7.31666667,5.35096774 C5.69166667,6.29032258 4.58333333,8.04322581 4.58333333,10.0645161 C4.58333333,11.7670968 5.36666667,13.2851613 6.59166667,14.2832258 C4.09166667,15.1722581 0.416666667,18.9380645 0.416666667,25.5806452 L19.5833333,25.5806452 C19.5833333,18.9380645 15.9083333,15.1722581 13.4083333,14.2832258 C14.6333333,13.2851613 15.4166667,11.7670968 15.4166667,10.0645161 C15.4166667,8.04322581 14.3083333,6.29032258 12.6833333,5.35096774 C13.0916667,4.78903226 13.3333333,4.10129032 13.3333333,3.35483871 C13.3333333,1.50129032 11.8416667,0 10,0 Z"
+              id="Shape"/>
+    </g></svg>
+
+  <div class="card" id="card">
+    <div class="top"><span class="dot"></span><span class="kicker">Posture scan · Chess</span></div>
+    <h1>Recalibrate</h1>
+    <p class="sub">Sit tall, screen at eye level, one slow breath — then solve the position to dismiss.</p>
+    <div id="game"></div>
+  </div>
+
+<script>
+const PUZZLES = [{"id":"091GJ","fen":"2b2qrk/p2r1p2/1p1p1Pp1/4p2Q/2P1P3/1P1B3R/P5PP/2R3K1 b - - 0 28","moves":["g6h5","h3h5","f8h6","h5h6"],"rating":609,"goal":"Mate in 2"},{"id":"00rx9","fen":"3k2q1/pp3pN1/2b5/2pp2Q1/6n1/3P1N2/PbP2PPP/5K2 b - - 3 26","moves":["b2f6","g7e6","d8e7","g5g8"],"rating":1358,"goal":"Win material"},{"id":"0EEBh","fen":"r2qk2r/pb3pbp/1p1p2p1/2pPp3/2P5/3P1QPB/PP3P1P/R1B2RK1 w kq - 2 13","moves":["f3g4","b7c8","g4c8","a8c8"],"rating":1682,"goal":"Win material"},{"id":"01TPw","fen":"rnb1k2r/ppp2p1p/4p3/8/3N2Bq/2NP2b1/PPP2PP1/R1BQ1R1K w kq - 1 13","moves":["h1g1","h4h2"],"rating":958,"goal":"Mate in 1"},{"id":"0Emyf","fen":"r7/p1n3kR/1p2p1p1/2ppPpP1/5P2/3PPK2/Pq4P1/7R b - - 1 28","moves":["g7f8","h7h8","f8e7","h1h7"],"rating":1197,"goal":"Mate in 2"},{"id":"09WQ2","fen":"2R5/5pk1/8/1pp3p1/3pQ2b/1P1P2qP/1BP2rB1/6KR w - - 3 29","moves":["c8c5","f2f1","g1f1","g3f2"],"rating":1955,"goal":"Mate in 2"},{"id":"02btz","fen":"r6k/1pq3pp/p1n5/4Np1b/7Q/1B6/PP3PPP/3R2K1 b - - 0 23","moves":["h5d1","e5g6"],"rating":1679,"goal":"Mate in 1"},{"id":"05R2K","fen":"rn1qk2r/pp2nBbp/3p4/6p1/3P1pb1/5N2/PPP3PP/RNBQ1RK1 b kq - 0 9","moves":["e8f7","f3g5","f7g8","d1g4"],"rating":1269,"goal":"Win material"},{"id":"046Ln","fen":"1r4k1/2r1pp1p/q2p2p1/Ppn5/1Q6/1P4P1/4PPBP/R1R3K1 w - - 7 24","moves":["e2e4","c5d3","c1c7","d3b4"],"rating":972,"goal":"Win material"},{"id":"0GPqA","fen":"8/2R2Rpk/1p2p2p/6r1/1P6/5P2/1P5P/3n3K w - - 4 34","moves":["c7c6","d1f2"],"rating":986,"goal":"Mate in 1"},{"id":"02xB9","fen":"8/6k1/1B2p1p1/3pPpK1/3P1P2/8/2n2NP1/5b2 w - - 21 55","moves":["g2g3","c2e1","g3g4","e1f3"],"rating":1852,"goal":"Mate in 2"},{"id":"0H9Um","fen":"3R4/pp4p1/7k/7N/6PK/8/r7/8 w - - 0 45","moves":["h5g3","a2h2"],"rating":1098,"goal":"Mate in 1"},{"id":"0GCyk","fen":"3rr1k1/1b3pb1/2pp2p1/6q1/N3Pn2/1P1B1P2/P4BPP/2RQR1K1 w - - 1 28","moves":["f2e3","g5g2"],"rating":1056,"goal":"Mate in 1"},{"id":"0HlXo","fen":"r1b2rk1/1p3pb1/p2p2p1/3P4/B3PB1p/2N4n/PP3nPP/RQ3RNK w - - 1 22","moves":["f1f2","h3f2"],"rating":665,"goal":"Mate in 1"},{"id":"03RTc","fen":"2rk1b1r/p4Qpp/3p4/3Pp3/8/2P2P2/PP4qP/n1BK2NR b - - 0 20","moves":["g2h1","c1g5","f8e7","f7e7"],"rating":1083,"goal":"Mate in 2"},{"id":"05HlX","fen":"8/8/6p1/1Pk4p/3pKP1P/8/8/8 b - - 0 51","moves":["c5b5","e4d4","b5c6","d4e5"],"rating":978,"goal":"Win material"},{"id":"0A3lK","fen":"8/8/6k1/4P2p/1P3K1P/1rpB4/8/8 b - - 1 50","moves":["g6f7","d3c4","f7f8","c4b3"],"rating":969,"goal":"Win material"},{"id":"0DzMw","fen":"4rr1k/pp3qp1/2p2p1p/6P1/4bP1Q/2B4R/PP5P/5RK1 b - - 0 26","moves":["f6g5","h4h6","h8g8","h6h8"],"rating":1635,"goal":"Mate in 2"},{"id":"09aFc","fen":"3r2k1/p2r1ppp/1p6/2n1p3/2PNq3/1PQ3P1/P2R1P1P/3R2K1 w - - 0 27","moves":["f2f3","e5d4","f3e4","d4c3"],"rating":1615,"goal":"Win material"},{"id":"0H6u3","fen":"2r5/5kp1/4p1p1/1pb5/2p1bP2/2P1B2r/1P2QP2/3R2K1 w - - 0 30","moves":["e3c5","h3h1"],"rating":925,"goal":"Mate in 1"},{"id":"0HjHk","fen":"8/1R1Q2bk/q3Brpp/3K1p2/3P1P2/4P3/8/8 b - - 21 45","moves":["a6e6","d7e6","f6e6","d5e6"],"rating":798,"goal":"Win material"},{"id":"0AeJV","fen":"8/8/5p2/3P3p/4k2P/2R1P1r1/8/5K2 b - - 0 41","moves":["e4d5","e3e4","d5e4","c3g3"],"rating":1144,"goal":"Win material"},{"id":"0DvWO","fen":"2r2r1k/pb1p2pB/1p2pp2/4P1N1/3P4/P1q1P2Q/6PP/R5K1 b - - 1 23","moves":["f6g5","h7g6","h8g8","h3h7"],"rating":1079,"goal":"Mate in 2"},{"id":"055YO","fen":"8/5p2/6p1/1p1R1k1p/1P3P1P/1r4P1/6K1/8 b - - 3 48","moves":["f5g4","d5g5"],"rating":915,"goal":"Mate in 1"},{"id":"08yjS","fen":"8/1p6/pPr1k3/4p1pR/6P1/6K1/8/8 b - - 5 45","moves":["c6b6","h5h6","e6d7","h6b6"],"rating":687,"goal":"Win material"},{"id":"03rBl","fen":"r2q4/ppp3p1/2nk3r/2p1p3/4P1Q1/2NP2P1/PPP5/R4RK1 b - - 3 18","moves":["d8e7","c3b5"],"rating":968,"goal":"Mate in 1"},{"id":"0Cxsw","fen":"r1b1k2r/1p3ppp/pq1p4/4p3/2P1P1n1/2N2P1P/PPnK1bP1/R1BQ1B1R w kq - 0 14","moves":["d1c2","b6e3","d2d1","e3e1"],"rating":1310,"goal":"Mate in 2"},{"id":"0EZDG","fen":"4k2Q/3r1p1N/p2R2p1/2p1p3/5q2/7P/P1b2PP1/6K1 b - - 1 31","moves":["e8e7","h8f8"],"rating":1540,"goal":"Mate in 1"},{"id":"09wG4","fen":"2k2b1r/1p1r1ppp/p1n1pn2/qN1p1b2/1P1P1B2/P3P3/3N1PPP/2RQKB1R b K - 0 12","moves":["a5d8","b5a7"],"rating":1186,"goal":"Mate in 1"},{"id":"09duo","fen":"5K2/8/4k3/8/1Q6/8/P7/5q2 w - - 3 57","moves":["f8e8","f1f7","e8d8","f7d7"],"rating":930,"goal":"Mate in 2"},{"id":"05Gmu","fen":"2r2rkR/2qb1pP1/4p3/pp2P1P1/8/2p1PQ2/PP3P2/2KR4 b - - 2 26","moves":["g8g7","f3f6"],"rating":1171,"goal":"Mate in 1"},{"id":"00Tmr","fen":"2r2rQk/6pp/p6N/1p1p4/2pq4/P6P/1P3PP1/4R1K1 b - - 9 36","moves":["f8g8","h6f7"],"rating":988,"goal":"Mate in 1"},{"id":"0Hoip","fen":"8/1R6/7p/1P6/7P/6k1/1r6/6K1 w - - 1 51","moves":["h4h5","b2b1"],"rating":951,"goal":"Mate in 1"},{"id":"0Devy","fen":"r2q2k1/1pp3p1/1b5p/p2p3Q/3Pp3/1NP1P2R/PP3r2/6RK b - - 1 24","moves":["g8h8","h5h6","g7h6","h3h6"],"rating":1133,"goal":"Mate in 2"},{"id":"05GmJ","fen":"r2qr1Qk/1p4p1/p1pb1n1N/8/3P3B/3B4/PP3PPP/R5K1 b - - 2 21","moves":["f6g8","h6f7"],"rating":1123,"goal":"Mate in 1"},{"id":"04lPa","fen":"5rk1/1b1n2pp/p3q3/1p6/3Q4/2Nn4/PPP3PP/4R2K w - - 6 24","moves":["e1e6","f8f1","d4g1","d3f2"],"rating":1372,"goal":"Mate in 2"},{"id":"0GAHB","fen":"8/5pp1/P4k1p/2p2P2/2Bb2K1/r5P1/3R3P/8 w - - 4 49","moves":["g4f4","d4e3","f4e4","e3d2"],"rating":1335,"goal":"Win material"},{"id":"069jq","fen":"4q2k/2Q4p/2p3p1/2p2rN1/3b1P2/3P3P/2P5/5R1K b - - 3 29","moves":["h7h6","c7h7"],"rating":1145,"goal":"Mate in 1"},{"id":"0AgqV","fen":"6k1/N2R1pp1/1p2p1b1/3n2Pp/r7/5P2/5K1P/8 b - - 5 33","moves":["g8f8","d7d8","f8e7","a7c6"],"rating":783,"goal":"Mate in 2"},{"id":"0HYZ6","fen":"8/1R6/k1P5/Pp1p4/7P/5K2/2r5/8 b - - 0 44","moves":["c2c6","b7b6","c6b6","a5b6"],"rating":1009,"goal":"Win material"},{"id":"0E6H0","fen":"8/R5P1/5k2/7K/8/8/8/6r1 w - - 9 67","moves":["h5h6","g1h1"],"rating":1469,"goal":"Mate in 1"},{"id":"076KK","fen":"8/p3RNk1/6p1/1q1p1p1p/2p5/1P4P1/P4P2/R5K1 w - - 2 34","moves":["f2f4","b5c5","g1h2","c5e7"],"rating":1140,"goal":"Win material"},{"id":"03lgv","fen":"8/pp3p1p/1bp3pk/4Q3/5P1K/1P2P1P1/PB5P/5q2 b - - 14 34","moves":["b6d8","e5g5","d8g5","f4g5"],"rating":1958,"goal":"Mate in 2"},{"id":"0CvaM","fen":"5rk1/p5p1/1q5p/3b3P/8/P1P3Q1/2P5/2K3R1 b - - 3 35","moves":["b6f2","g3g7"],"rating":867,"goal":"Mate in 1"},{"id":"0Fjbt","fen":"8/2N2kp1/5p2/5p1p/2n2K2/P4PP1/7P/8 w - - 0 41","moves":["a3a4","g7g5","f4f5","c4d6"],"rating":1681,"goal":"Mate in 2"},{"id":"0HjAu","fen":"r4rk1/1pp2ppp/p3b3/4p3/3qN2Q/3B1P2/PPP3PP/R4K2 b - - 6 18","moves":["d4b2","e4f6","g7f6","h4h7"],"rating":1067,"goal":"Mate in 2"},{"id":"02Aqe","fen":"r1b1k1nr/pppp1ppp/2n5/4P1N1/1b3B2/2P5/Pq1QPPPP/RN2KB1R b KQkq - 0 7","moves":["b4c3","d2c3","b2c3","b1c3"],"rating":1335,"goal":"Win material"},{"id":"0ENJ7","fen":"8/PQ4p1/4prk1/8/3P3p/2P3nP/1P4P1/6K1 w - - 0 41","moves":["a7a8q","f6f1","g1h2","f1h1"],"rating":1103,"goal":"Mate in 2"},{"id":"0Fy7k","fen":"8/R7/8/3n4/P2k4/2p5/6PP/7K w - - 2 40","moves":["a7a8","c3c2","a8c8","d5c3"],"rating":1454,"goal":"Win material"},{"id":"0ANOz","fen":"8/2kbn3/3Rp1p1/2P5/8/P1K5/6P1/8 w - - 1 38","moves":["c3d4","e7f5","d4e5","f5d6"],"rating":842,"goal":"Win material"},{"id":"05Gv1","fen":"6k1/p1p2ppp/6r1/2p2b2/Q1Pq1P2/NP3P2/P6P/4R2K b - - 0 24","moves":["f5d7","e1e8","d7e8","a4e8"],"rating":899,"goal":"Mate in 2"},{"id":"07KTr","fen":"8/8/6kp/pp1p4/2pP2K1/P1P4P/1P6/8 w - - 2 48","moves":["h3h4","h6h5","g4f4","g6f6"],"rating":1557,"goal":"Win material"},{"id":"0HCBQ","fen":"5k2/8/5r1p/6p1/P5K1/2P2pP1/7P/5R2 w - - 0 42","moves":["f1f3","h6h5","g4h5","f6f3"],"rating":1401,"goal":"Win material"},{"id":"09kN4","fen":"4b1k1/2q1n1bp/Q4p2/1p1p2p1/3P1p2/2P4P/PP1N1PPB/4NK2 w - - 1 26","moves":["d2b3","c7c4","f1g1","c4e2"],"rating":1418,"goal":"Win material"},{"id":"0CFBE","fen":"8/8/8/1p1k4/1P6/r7/4K3/1R6 w - - 2 53","moves":["e2d2","d5c4","b1c1","c4b4"],"rating":1569,"goal":"Win material"},{"id":"0Avtj","fen":"r3rRk1/ppp3b1/3p2P1/8/3Pb2Q/2P3RP/qP6/6K1 b - - 0 33","moves":["e8f8","h4h7"],"rating":902,"goal":"Mate in 1"},{"id":"0BMtf","fen":"5r2/6bp/p1p1k1p1/1p2P1B1/3PR1KP/PPP2r2/4R3/8 w - - 1 34","moves":["e2e3","h7h5"],"rating":1357,"goal":"Mate in 1"},{"id":"0INMI","fen":"8/p7/1p1pQ1kp/3P2p1/4p2q/5P1P/PP4K1/8 b - - 5 31","moves":["g6h5","e6f7"],"rating":1335,"goal":"Mate in 1"},{"id":"03YqX","fen":"5r2/kp2R1pp/p7/4P3/2R2n2/8/6PP/6K1 w - - 4 34","moves":["c4c7","f4e2","g1h1","f8f1"],"rating":855,"goal":"Mate in 2"},{"id":"0Fnkq","fen":"r4r1k/1p6/p3b1p1/q1p1P2n/1bP4R/2N5/PPQB2PP/1K5R w - - 0 23","moves":["c2g6","e6f5","g6f5","f8f5"],"rating":1489,"goal":"Win material"},{"id":"01GC2","fen":"3b4/pp2kprp/8/1Bp5/4R3/1P6/P4PPP/1K6 b - - 0 22","moves":["e7f8","e4e8"],"rating":484,"goal":"Mate in 1"},{"id":"09EDx","fen":"rnb2rk1/pp3p1p/4pbpQ/2q3N1/8/3B4/PPP2PPP/R1B2RK1 b - - 5 14","moves":["f6g7","h6h7"],"rating":802,"goal":"Mate in 1"},{"id":"04XdA","fen":"6k1/1pbrRpp1/p4n1p/2P5/1P6/P1B4P/5PP1/6K1 w - - 3 27","moves":["c3f6","d7d1","e7e1","d1e1"],"rating":570,"goal":"Mate in 2"},{"id":"0G4UZ","fen":"8/7k/5KPP/8/8/4r3/4p3/4R3 b - - 0 66","moves":["h7h6","e1h1","e3h3","h1h3"],"rating":1603,"goal":"Mate in 2"},{"id":"040x1","fen":"5k2/ppr1npp1/1q2p3/3pP3/3P3Q/5N2/PP3P1P/1R4K1 b - - 2 23","moves":["e7f5","h4d8"],"rating":1484,"goal":"Mate in 1"},{"id":"08CEA","fen":"8/5p1k/6p1/4P3/5q2/2Q3pP/6B1/5r1K w - - 5 43","moves":["g2f1","f4f1"],"rating":924,"goal":"Mate in 1"},{"id":"0F3SR","fen":"8/7p/6pk/3B4/5RPP/4P3/2r2PK1/r7 b - - 0 38","moves":["c2d2","g4g5","h6g7","f4f7"],"rating":699,"goal":"Win material"},{"id":"0FVzk","fen":"8/p4kB1/p3pN1P/3pPn2/3P2P1/1P2PK2/1r6/8 b - - 0 35","moves":["f5g7","h6h7","b2h2","f6h5"],"rating":1620,"goal":"Win material"},{"id":"0A0PH","fen":"4r2k/6pp/N5p1/1p6/5n2/8/PP3PbP/2R3K1 b - - 0 30","moves":["e8e2","c1c8","e2e8","c8e8"],"rating":588,"goal":"Mate in 2"},{"id":"0BDFm","fen":"4r1k1/1b3rpp/p2pNq2/1ppP4/2P2p2/PP1Q3P/4RPP1/4R1K1 w - - 0 26","moves":["e6f4","e8e2","e1e2","f6f4"],"rating":1458,"goal":"Win material"},{"id":"0H8Xt","fen":"2rq1rk1/pp2bpp1/4bB1p/3p4/2nP4/2NQPN1P/P1B2PP1/R3R1K1 b - - 0 18","moves":["e7f6","d3h7"],"rating":888,"goal":"Mate in 1"},{"id":"00Ydr","fen":"r2qkb1r/p2p2pb/1p1PpN2/2p1Pp2/2P2P1P/4K3/PP2B1P1/3Q3R b kq - 2 21","moves":["g7f6","e2h5","h7g6","h5g6"],"rating":1075,"goal":"Mate in 2"},{"id":"0DCzw","fen":"rnbq1rk1/pp2nppp/4p3/2p5/2PPN3/2PQ1N2/P1B2PPP/R4RK1 b - - 1 13","moves":["c5d4","e4f6","g7f6","d3h7"],"rating":1415,"goal":"Mate in 2"},{"id":"0IzFG","fen":"8/8/P6R/K1kp4/8/2P4p/8/6r1 w - - 5 60","moves":["h6h3","g1a1"],"rating":502,"goal":"Mate in 1"},{"id":"06ti3","fen":"r2qr1k1/ppp1bB1p/6pB/4pn2/4N3/6Q1/PPP5/2K4R b - - 0 21","moves":["g8f7","g3b3","d8d5","b3d5"],"rating":1931,"goal":"Mate in 2"},{"id":"02Ofv","fen":"8/p3R3/k4p2/3b2p1/7p/6PP/PPr2P1B/6KR w - - 0 33","moves":["g3h4","c2c1","e7e1","c1e1"],"rating":651,"goal":"Mate in 2"},{"id":"0DPav","fen":"8/8/8/pp6/2p2kP1/P1K2P2/8/8 b - - 1 50","moves":["f4f3","g4g5","f3e4","g5g6"],"rating":636,"goal":"Win material"},{"id":"0AyJv","fen":"2k4r/q4pp1/p1P1rnp1/8/3p1B2/1Q4P1/P5PP/1R5K b - - 4 30","moves":["f6h5","b3b8","a7b8","b1b8"],"rating":1712,"goal":"Mate in 2"},{"id":"0AYIF","fen":"r3k1nr/ppp2ppp/3pn3/2b1p3/2B1PP1q/2NP1P1P/PPP5/R1BQ1K1R w kq - 3 10","moves":["f4f5","h4f2"],"rating":717,"goal":"Mate in 1"},{"id":"0BOiN","fen":"r4k1r/ppp3pp/8/2b1q3/2BnP3/3P4/PP4PP/R1BQK2R w KQ - 1 16","moves":["e1g1","d4f3","g1h1","e5h2"],"rating":1329,"goal":"Mate in 2"},{"id":"03oRb","fen":"8/P1R3p1/r5kp/2pp4/5n2/2P2P2/5P1P/4R1K1 w - - 1 37","moves":["e1e7","a6a1","e7e1","a1e1"],"rating":1113,"goal":"Mate in 2"},{"id":"0EK6e","fen":"8/7p/1p3kp1/8/2KP1P2/8/P3q3/2R3R1 w - - 2 39","moves":["c4d5","e2e6"],"rating":1261,"goal":"Mate in 1"},{"id":"0Duym","fen":"8/8/6K1/2p5/pk4P1/8/P7/8 w - - 0 49","moves":["g6f7","c5c4","g4g5","c4c3"],"rating":1299,"goal":"Win material"},{"id":"00eNa","fen":"rnb1k2r/p1p2ppp/1p3n2/2b1N1B1/3qP3/3P4/PPP3PP/RN1QKB1R w KQkq - 1 8","moves":["e5f3","d4f2"],"rating":1057,"goal":"Mate in 1"},{"id":"0Bgct","fen":"r1bqk1nr/ppp3p1/2np3p/2b1p1NQ/4P3/3P4/PPP2PPP/RNB2RK1 b - - 1 8","moves":["e8f8","h5f7"],"rating":1205,"goal":"Mate in 1"},{"id":"04FKm","fen":"r4rk1/ppnq1ppp/2pb4/5b2/3QpP2/PP2P1P1/1BP1N1BP/R4RK1 b - - 1 14","moves":["d6e7","d4g7"],"rating":1034,"goal":"Mate in 1"},{"id":"0F9mY","fen":"6k1/pp3pp1/2p4p/4P3/8/1Q1nq3/2R3PP/R5K1 w - - 0 30","moves":["g1h1","d3f2","c2f2","e3b3"],"rating":1535,"goal":"Win material"},{"id":"0HYz7","fen":"rn1qk2r/p1p1ppbp/1p2b1p1/8/1QpP3B/2P1PN2/P4PPP/R3KB1R b KQkq - 1 10","moves":["d8d5","b4e7"],"rating":502,"goal":"Mate in 1"},{"id":"0DOEs","fen":"8/4kp2/4P1p1/1p3P2/p1pK3P/P1P5/8/8 w - - 1 52","moves":["e6f7","g6f5","f7f8q","e7f8"],"rating":1567,"goal":"Win material"},{"id":"04stn","fen":"5rk1/R5pp/1p1NN1n1/8/8/2n5/7P/6K1 b - - 1 30","moves":["f8b8","a7g7","g8h8","d6f7"],"rating":996,"goal":"Mate in 2"},{"id":"0F2y1","fen":"4r1k1/3n4/p2p2N1/1p1P4/7p/P1r2B2/1bQ3PP/7K w - - 0 36","moves":["c2b2","e8e1"],"rating":849,"goal":"Mate in 1"},{"id":"0B8uF","fen":"3r2k1/pp3p2/4p1P1/4q3/P2P2P1/3Q4/8/5RK1 b - - 0 29","moves":["f7f6","d4e5","d8d3","e5f6"],"rating":1435,"goal":"Win material"},{"id":"05sUs","fen":"1r3k2/pp4r1/2n3pR/2p1b1B1/2B1P3/1PP5/PK3P2/8 b - - 4 35","moves":["b7b5","h6h8","g7g8","h8g8"],"rating":1245,"goal":"Mate in 2"},{"id":"0DcpU","fen":"r1b2r1k/pp1n2pp/2n2q2/6N1/4Q3/2P3B1/PPB2PPP/R4RK1 b - - 0 18","moves":["f6g5","e4h7"],"rating":564,"goal":"Mate in 1"},{"id":"03bUT","fen":"8/k7/3R4/pp1p4/2pP4/P1n1K3/2P5/8 w - - 0 45","moves":["e3d2","c3e4","d2c1","e4d6"],"rating":971,"goal":"Win material"},{"id":"08COQ","fen":"7k/R1R3p1/6r1/5p1p/3rb2P/1B4P1/PP5K/8 w - - 0 34","moves":["a7a8","e4a8","c7c8","h8h7"],"rating":1684,"goal":"Win material"},{"id":"04R7e","fen":"5rk1/P4pp1/7p/8/4P3/6Q1/r3q1PP/R4R1K w - - 2 26","moves":["a1a2","e2f1"],"rating":579,"goal":"Mate in 1"},{"id":"03pzC","fen":"4r1k1/1b4b1/5Np1/R5N1/3p3Q/3Pn2P/1P1q2BK/8 b - - 5 33","moves":["g7f6","h4h7","g8f8","h7f7"],"rating":1137,"goal":"Mate in 2"},{"id":"05zfC","fen":"8/8/6p1/1kp2r1p/7K/PNB5/1P6/8 b - - 7 56","moves":["c5c4","b3d4","b5c5","d4f5"],"rating":656,"goal":"Win material"},{"id":"0Acjx","fen":"8/r7/6k1/5R2/8/5K2/8/8 w - - 12 57","moves":["f3e4","a7a4","e4e5","a4a5"],"rating":1275,"goal":"Win material"},{"id":"07TUB","fen":"8/4Qpp1/kpq5/7p/1PPr4/P6P/5PP1/6K1 b - - 0 30","moves":["c6d6","b4b5","a6a5","e7a7"],"rating":1094,"goal":"Mate in 2"},{"id":"06Mfr","fen":"5rk1/p1r2p1p/1p2NQp1/4n3/2P5/4q3/P5PP/R4R1K b - - 0 23","moves":["c7c6","f6g7"],"rating":843,"goal":"Mate in 1"},{"id":"0G2KW","fen":"2r1r1k1/1p3ppp/p1p1p3/3PQ3/3P1P1q/5P2/PP3P1P/2R1R1K1 b - - 0 20","moves":["e6d5","e5e8","c8e8","e1e8"],"rating":748,"goal":"Mate in 2"},{"id":"0Idi3","fen":"7R/5kp1/p1r1pp2/2P4p/1PK2P2/8/8/8 b - - 3 43","moves":["g7g6","b4b5","a6b5","c4b5"],"rating":1635,"goal":"Win material"},{"id":"08UZp","fen":"2Q5/1p2bpk1/2p4p/6pn/2P1N3/P4P2/1P3PKP/3r4 w - - 8 30","moves":["c8b7","h5f4","g2g3","d1g1"],"rating":854,"goal":"Mate in 2"},{"id":"01J3m","fen":"4r1k1/p1q2pbp/2p3p1/NrPp4/3P4/3QP2P/5PP1/R4RK1 w - - 1 25","moves":["a1a2","b5a5","a2a5","c7a5"],"rating":1114,"goal":"Win material"},{"id":"0BRsf","fen":"8/1k3pb1/3p4/Pb1p3p/1N1P1P2/4B1P1/6K1/8 w - - 0 48","moves":["b4d5","b5c6","g2h3","c6d5"],"rating":1081,"goal":"Win material"},{"id":"05kW5","fen":"8/5p2/1pQ5/7k/5q1P/1P4p1/P5K1/8 w - - 4 62","moves":["c6f3","f4f3","g2f3","h5h4"],"rating":1201,"goal":"Win material"},{"id":"05KJ7","fen":"r3qrk1/p1p1bppp/1p3n2/3p2N1/3P3Q/3B4/PP3PPP/R4RK1 b - - 0 18","moves":["f6e4","h4h7"],"rating":909,"goal":"Mate in 1"},{"id":"02CZ4","fen":"r1bqkbnr/ppppp2p/2n3N1/7Q/4p3/8/PPPP1PPP/RNB1KB1R b KQkq - 0 5","moves":["h7g6","h5g6"],"rating":720,"goal":"Mate in 1"},{"id":"00aDl","fen":"r5k1/1p3p2/2p1ppp1/3p4/2nP4/1QB2B1P/rPP2PP1/qNKR3R w - - 3 22","moves":["f3e2","a1b1","c1b1","a2a1"],"rating":1474,"goal":"Mate in 2"},{"id":"02sUm","fen":"4r1k1/2p2pp1/1p5p/3P4/3Q4/3B2P1/3q1PKP/8 b - - 7 34","moves":["e8d8","d3h7","g8h7","d4d2"],"rating":1054,"goal":"Win material"},{"id":"046XM","fen":"r4rk1/ppq1b1p1/2n1p2p/3pP3/1P6/P2Q1N2/3N1PPP/R1R3K1 b - - 0 16","moves":["c6e5","c1c7","e5d3","c7e7"],"rating":1679,"goal":"Win material"},{"id":"09kiE","fen":"2r3k1/6pp/p1P2p2/3ppN2/1p4P1/7P/1KP5/7R b - - 1 31","moves":["g8f7","f5d6","f7e7","d6c8"],"rating":727,"goal":"Win material"},{"id":"05JDw","fen":"8/4bk2/RR6/8/3P4/6B1/1PP1p1KP/3q4 w - - 0 37","moves":["b6b7","d1f1"],"rating":1133,"goal":"Mate in 1"},{"id":"0DJnC","fen":"5q1k/ppp4p/3p3b/4p3/4P1Q1/3B2P1/PPP4P/7K w - - 0 27","moves":["g4d7","f8f3","h1g1","h6e3"],"rating":1263,"goal":"Mate in 2"},{"id":"0GSX1","fen":"8/1k4pp/1pp1p3/p3P2r/P2Q1P2/6P1/1P6/2R1RK1q w - - 2 32","moves":["d4g1","h1f3","g1f2","h5h1"],"rating":1169,"goal":"Mate in 2"},{"id":"09Cev","fen":"4r1k1/5ppp/p1Q2p2/1p6/1P1P4/P1P3bP/5PP1/2R1q1K1 w - - 2 26","moves":["c1e1","e8e1"],"rating":979,"goal":"Mate in 1"},{"id":"0HW71","fen":"r4rk1/6pp/p7/3bPp1q/Q7/3P3P/6P1/1B1RR2K w - - 1 38","moves":["a4d4","h5h3","h1g1","h3g2"],"rating":1278,"goal":"Mate in 2"},{"id":"03Ac8","fen":"1r5r/1P2Q3/p2p2pk/2pPb3/7P/6p1/1P6/2K2R2 b - - 3 35","moves":["h8e8","e7g5","h6g7","h4h5"],"rating":1307,"goal":"Win material"},{"id":"0EAI4","fen":"3r4/8/3b4/pBp2k2/1p2p1p1/1P2B1P1/P3KP2/8 b - - 7 45","moves":["d8c8","b5d7","f5g6","d7c8"],"rating":934,"goal":"Win material"},{"id":"00HHN","fen":"4r2k/p6p/1p3R2/2p5/2P5/1P4R1/r5PP/2K5 w - - 0 32","moves":["f6f7","e8e1"],"rating":892,"goal":"Mate in 1"},{"id":"0CQCi","fen":"1brr2k1/1p3ppp/p1n5/3R4/8/P1N1QB1P/1P3PPq/4RK2 b - - 0 23","moves":["d8e8","e3e8","c8e8","e1e8"],"rating":567,"goal":"Mate in 2"},{"id":"09Nsl","fen":"r3k2r/pb1p1pBp/1q2p1p1/2p5/4n3/3Q4/PPP1BPPP/2KR3R b kq - 1 15","moves":["h8g8","d3d7"],"rating":565,"goal":"Mate in 1"},{"id":"0Fhdy","fen":"6Q1/pppk1p2/1q5r/8/P3Nr1p/1B1P4/1PP2P2/R3RK2 w - - 1 29","moves":["e4g5","b6f2"],"rating":582,"goal":"Mate in 1"},{"id":"0061g","fen":"6k1/pp3pp1/2p1q1Pp/3b4/8/6Q1/PB3Pp1/3RrNK1 b - - 2 27","moves":["e1d1","g3b8","e6e8","b8e8"],"rating":801,"goal":"Mate in 2"},{"id":"05FwH","fen":"r2q1bkr/1pp1n1pp/p1np4/6N1/3pP1Q1/2P5/PP3PPP/RNB2RK1 b - - 0 10","moves":["h7h6","g4e6"],"rating":916,"goal":"Mate in 1"},{"id":"07pYZ","fen":"3rr2k/1q2Np1p/1n1Pn1p1/2p3B1/8/8/PP2Q1PP/R2R3K b - - 0 27","moves":["e6g5","e2e5","f7f6","e5f6"],"rating":1468,"goal":"Mate in 2"},{"id":"0266v","fen":"rnbqkb1r/ppppp2p/8/5p1p/2PPP3/8/PP3PP1/RNBQKBN1 b Qkq - 0 6","moves":["f5e4","d1h5"],"rating":471,"goal":"Mate in 1"},{"id":"053Os","fen":"5rk1/6p1/3PP2p/1B4p1/2P5/P1n5/6PP/3R2K1 w - - 1 33","moves":["d1f1","c3e2","g1h1","f8f1"],"rating":835,"goal":"Mate in 2"},{"id":"05GU4","fen":"4r1k1/rb3p2/pq2P1pp/1p1n4/2pN4/2P4P/1PQ3P1/1B1RR1K1 b - - 2 27","moves":["e8e6","e1e6","f7e6","c2g6"],"rating":899,"goal":"Win material"},{"id":"02ZFk","fen":"3Q1k2/8/8/2P5/1n5P/5q2/5P2/6K1 b - - 2 51","moves":["f8g7","d8d4","g7f7","d4b4"],"rating":1630,"goal":"Win material"},{"id":"04T7h","fen":"2kr1bnr/1bp2ppp/p2p4/3N4/2QP2q1/4B3/PP1N1P2/R3KR2 b Q - 0 17","moves":["g4e6","c4c7"],"rating":1249,"goal":"Mate in 1"},{"id":"01zRG","fen":"r2r2k1/p1p2ppp/2p1p3/4Pb2/N2R4/1q5P/5BP1/3Q1RK1 b - - 0 22","moves":["f5c2","d4d8","a8d8","d1d8"],"rating":652,"goal":"Mate in 2"},{"id":"05f61","fen":"r1b2k1r/pp1pn3/3bpp1p/qN4pQ/B2pP3/3P4/PPP2PPP/1RB1R1K1 w - - 4 15","moves":["b5d6","a5e1"],"rating":722,"goal":"Mate in 1"},{"id":"09djv","fen":"8/pq1p2rk/6p1/3n1R1p/2rPQ3/B1P1P3/P4PPP/6K1 b - - 0 31","moves":["c4c3","f5h5","h7g8","e4e8"],"rating":1225,"goal":"Mate in 2"},{"id":"04ANp","fen":"4r3/p5pk/7p/4qn2/2P1Np2/1P3P2/P1Q3PP/3R3K w - - 5 42","moves":["e4d6","e5e1","d1e1","e8e1"],"rating":665,"goal":"Mate in 2"},{"id":"03XRi","fen":"2r3k1/5ppp/4p3/1n1pP3/3P4/4P3/1B1p2PP/R4K2 b - - 3 26","moves":["c8c2","a1a8","c2c8","a8c8"],"rating":539,"goal":"Mate in 2"},{"id":"0CwKm","fen":"r5k1/ppp2pp1/6qp/3b4/1B5n/5P2/PPPQ2PP/R4RK1 w - - 3 18","moves":["d2f4","g6g2"],"rating":1212,"goal":"Mate in 1"},{"id":"00hbV","fen":"8/pk1r1bR1/1p6/8/2P2N2/1P6/1K6/8 b - - 21 60","moves":["f7e6","f4e6","d7g7","e6g7"],"rating":951,"goal":"Win material"},{"id":"0CRGH","fen":"2r3k1/pp1q2pp/3Bp3/3pP3/P2pp3/1Pb1P3/2P2QPP/5RK1 b - - 7 26","moves":["d4e3","f2f8","c8f8","f1f8"],"rating":878,"goal":"Mate in 2"},{"id":"022yi","fen":"rn3rk1/1bp2ppp/p3pb2/3q4/3P4/2P5/P1B1NPPP/R1BQ1RK1 w - - 3 14","moves":["d1d3","d5g2"],"rating":512,"goal":"Mate in 1"},{"id":"0Ht6G","fen":"rn2k2r/pp1bPppp/2p5/1B4B1/2N5/4PN2/Pq4PP/3R2KR b kq - 1 13","moves":["b2b5","c4d6"],"rating":779,"goal":"Mate in 1"},{"id":"062EJ","fen":"7r/B4pp1/B4n2/3k3p/8/8/b4PPP/4R1K1 b - - 0 24","moves":["a2c4","e1d1","d5c6","a6c4"],"rating":1530,"goal":"Win material"},{"id":"01ltP","fen":"r3kb1r/1p3p2/p2p4/3QpPB1/P5P1/5P2/1Pq5/R4RK1 w kq - 0 22","moves":["d5b7","c2h2"],"rating":887,"goal":"Mate in 1"},{"id":"0HOxh","fen":"6k1/4pp1p/6p1/8/8/2P1PNB1/r3rPPP/1RK5 w - - 3 24","moves":["f3d4","e2e1"],"rating":982,"goal":"Mate in 1"},{"id":"070ry","fen":"8/4kp2/2KN3R/2P5/1r5P/8/3r4/8 b - - 6 43","moves":["d2h2","d6f5","e7f8","h6h8"],"rating":1171,"goal":"Mate in 2"},{"id":"0AERB","fen":"r4rk1/1b3ppp/p3pq2/n7/8/2pQ1N2/PPB2PPP/R3R1K1 b - - 1 18","moves":["c3b2","d3h7"],"rating":669,"goal":"Mate in 1"},{"id":"09JqR","fen":"8/8/2K4k/5P2/2P3Q1/P2q4/8/4r3 b - - 10 55","moves":["d3a3","g4g6"],"rating":913,"goal":"Mate in 1"},{"id":"0F2Ck","fen":"2bkr3/1p1p1ppp/pN6/8/3nn3/8/PPP1BPPP/R3K2R w - - 6 16","moves":["e1f1","e4d2","f1e1","e8e2"],"rating":1267,"goal":"Win material"},{"id":"0Dieq","fen":"rn3rk1/4pp1p/1pPq2p1/pP2Q3/P1P2n2/5N1b/3PBP1P/RN4KR w - - 6 17","moves":["e5d6","f4e2"],"rating":1015,"goal":"Mate in 1"},{"id":"0Gp3q","fen":"r4rk1/pp1qb3/3p3p/3Pp1p1/5n2/PQN3Nb/1P3PPB/R4RK1 w - - 0 20","moves":["g2h3","d7h3","f2f3","h3g2"],"rating":1723,"goal":"Mate in 2"},{"id":"0A3gJ","fen":"r1bq2k1/pp3ppp/2pb4/2n1r3/2PQ1PPP/1P2P3/PB1PB3/R3K1R1 b Q - 0 16","moves":["e5e8","d4g7"],"rating":498,"goal":"Mate in 1"},{"id":"0HoZd","fen":"6k1/pp1bp2p/q5p1/3R4/1nr3P1/1Nb2P2/PBP1Q3/1K5R w - - 0 23","moves":["b2c3","a6a2","b1c1","c4c3"],"rating":1613,"goal":"Win material"},{"id":"0HjCB","fen":"2k5/pp6/4R3/8/3P1q1p/2P3nQ/PP4P1/7K w - - 1 36","moves":["h1g1","f4f1","g1h2","f1h1"],"rating":932,"goal":"Mate in 2"},{"id":"01hf5","fen":"8/1p4kp/5Qp1/3pP2r/4qP2/8/P1rB1R2/6K1 b - - 2 34","moves":["g7h6","f6f8"],"rating":1914,"goal":"Mate in 1"},{"id":"0FdJm","fen":"6k1/p4p2/4p1p1/2q1Pn2/5P1p/P2QN2P/5KP1/8 b - - 1 36","moves":["c5e3","d3e3","f5e3","f2e3"],"rating":687,"goal":"Win material"},{"id":"02FB9","fen":"2r3k1/4npp1/1r2p1p1/p2p4/1nPP2P1/qP3N1P/P1QN1P2/1K1R3R w - - 1 22","moves":["c2c1","a3a2"],"rating":888,"goal":"Mate in 1"},{"id":"0DHO8","fen":"r6k/6pp/3pQp1b/2pPp2P/1qP1P3/1P1K4/2B2R2/R7 b - - 0 35","moves":["a8a1","e6c8"],"rating":663,"goal":"Mate in 1"},{"id":"0284S","fen":"r2q1k2/pppb2pQ/4p2r/4Rn1P/2PP4/2KB1R2/PP3PP1/8 w - - 5 26","moves":["e5f5","e6f5","f3f5","d7f5"],"rating":1385,"goal":"Win material"}];
+const SPRITE = {p:'p',n:'n',b:'b',r:'r',q:'q',k:'k'};
+const $ = (s,r=document)=>r.querySelector(s);
+const rand = n=>Math.floor(Math.random()*n);
+const pick = a=>a[rand(a.length)];
+const FILES='abcdefgh';
+
+let streak=+(localStorage.getItem('ps_streak')||0);
+let freeMode=false;
+
+// ---- coordinates ----
+const idx = sq => (8-(+sq[1]))*8 + (sq.charCodeAt(0)-97);   // 0=a8 .. 63=h1
+const name = i => FILES[i%8] + (8-(i/8|0));
+const colorOf = p => p ? (p===p.toUpperCase()?'w':'b') : '';
+
+function parseFEN(fen){
+  const [place,turn]=fen.split(' ');
+  const b=new Array(64).fill('');
+  let i=0;
+  for(const ch of place){
+    if(ch==='/') continue;
+    if(ch>='1'&&ch<='8') i+=+ch;
+    else b[i++]=ch;
+  }
+  return {b,turn};
+}
+
+// apply a UCI move in place (handles capture, promotion, castling, en passant)
+function applyUci(b,uci){
+  const from=idx(uci.slice(0,2)), to=idx(uci.slice(2,4)), promo=uci[4];
+  const pc=b[from], low=pc.toLowerCase();
+  if(low==='p' && (from%8)!==(to%8) && b[to]===''){          // en passant
+    b[Math.floor(from/8)*8 + (to%8)]='';
+  }
+  if(low==='k' && Math.abs((to%8)-(from%8))===2){            // castling: move rook
+    const row=Math.floor(from/8);
+    if(to%8===6){ b[row*8+5]=b[row*8+7]; b[row*8+7]=''; }
+    else        { b[row*8+3]=b[row*8+0]; b[row*8+0]=''; }
+  }
+  b[to]= promo ? (pc===pc.toUpperCase()?promo.toUpperCase():promo.toLowerCase()) : pc;
+  b[from]='';
+}
+
+// ════════════ a single puzzle ════════════
+function loadPuzzle(){
+  const puz=pick(PUZZLES);
+  const {b,turn}=parseFEN(puz.fen);
+  const playerSide = turn==='w'?'b':'w';          // FEN side makes the setup move
+  const orient = playerSide;                       // solver's side at the bottom
+  const board=b.slice();
+  let last=null, sel=null, expect=1, solved=false;
+
+  const root=$('#game');
+  root.innerHTML=`
+    <div class="meta">
+      <span class="goal">${puz.goal.replace(/Mate in (\d)/,'Mate in <b>$1</b>')}</span>
+      <span class="turn">${playerSide==='w'?'White':'Black'} to move</span>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="footer">
+      <button class="hintbtn" id="hint">Need a hint?</button>
+      <span class="rating">lichess #${puz.id} · ${puz.rating}</span>
+      <button class="skip" id="skip">Skip</button>
+    </div>`;
+  const boardEl=$('#board');
+
+  function render(){
+    boardEl.innerHTML='';
+    const order=[...Array(64).keys()];
+    if(orient==='b') order.reverse();
+    order.forEach((i,disp)=>{
+      const row=disp>>3, col=disp&7;
+      const dark=((i>>3)+(i&7))%2===1;
+      const sq=document.createElement('div');
+      sq.className='sq '+(dark?'dk':'lt');
+      sq.dataset.i=i;
+      if(last && (i===last[0]||i===last[1])) sq.classList.add('last');
+      if(i===sel) sq.classList.add('sel');
+      const p=board[i];
+      if(p){
+        const ns='http://www.w3.org/2000/svg';
+        const svg=document.createElementNS(ns,'svg');
+        svg.setAttribute('viewBox','0 0 40 40'); svg.setAttribute('class','pc');
+        const use=document.createElementNS(ns,'use');
+        use.setAttribute('href','#'+colorOf(p)+p.toLowerCase());
+        svg.appendChild(use); sq.appendChild(svg);
+      }
+      if(row===7){ const c=document.createElement('span'); c.className='co f'; c.textContent=name(i)[0]; sq.appendChild(c); }
+      if(col===0){ const c=document.createElement('span'); c.className='co r'; c.textContent=name(i)[1]; sq.appendChild(c); }
+      sq.onclick=()=>onClick(i);
+      boardEl.appendChild(sq);
+    });
+  }
+
+  function hop(i){ const el=boardEl.querySelector(`[data-i="${i}"]`); if(el){el.classList.add('hop'); setTimeout(()=>el.classList.remove('hop'),200);} }
+  function wrong(){ boardEl.classList.add('bad'); setTimeout(()=>boardEl.classList.remove('bad'),320); }
+
+  function play(uci){ applyUci(board,uci); last=[idx(uci.slice(0,2)),idx(uci.slice(2,4))]; render(); hop(last[1]); }
+
+  function onClick(i){
+    if(solved) return;
+    const p=board[i];
+    if(sel===null){
+      if(p && colorOf(p)===playerSide){ sel=i; render(); }
+      return;
+    }
+    if(i===sel){ sel=null; render(); return; }
+    if(p && colorOf(p)===playerSide){ sel=i; render(); return; }  // reselect own piece
+    // build candidate move
+    let uci=name(sel)+name(i);
+    const mover=board[sel];
+    if(mover.toLowerCase()==='p' && (i<8||i>=56)) uci+='q';        // auto-queen
+    const want=puz.moves[expect];
+    const matches = uci===want || (want && uci.slice(0,4)===want.slice(0,4));
+    sel=null;
+    if(matches){
+      play(want); expect++;
+      if(expect>=puz.moves.length){ return finish(); }
+      setTimeout(()=>{ play(puz.moves[expect]); expect++; if(expect>=puz.moves.length) finish(); },340);
+    } else { render(); wrong(); }
+  }
+
+  function finish(){
+    solved=true;
+    if(freeMode){ setTimeout(loadPuzzle,650); return; }
+    streak++; localStorage.setItem('ps_streak',streak); localStorage.setItem('ps_last',Date.now());
+    showDone();
+  }
+
+  $('#hint').onclick=()=>{ const f=puz.moves[expect]?.slice(0,2); if(f){ sel=idx(f); render(); } };
+  $('#skip').onclick=loadPuzzle;
+
+  render();
+  // opponent plays the setup move, then it's the solver's turn
+  setTimeout(()=>play(puz.moves[0]), 480);
+}
+
+function showDone(){
+  $('#game').innerHTML=`
+    <div class="done">
+      <div class="check">✓</div>
+      <h2>Posture reset</h2>
+      <p>Shoulders down, gaze long. Carry it back with you.</p>
+      <div class="row">
+        <button class="btn" onclick="window.close()">Close</button>
+        <button class="btn primary" id="more">Keep playing</button>
+      </div>
+      <div class="streak">${streak} scan${streak===1?'':'s'} solved in a row</div>
+    </div>`;
+  $('#more').onclick=()=>{ freeMode=true; loadPuzzle(); };
+}
+
+loadPuzzle();
+</script>
+</body>
+</html>
